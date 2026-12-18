@@ -132,6 +132,9 @@ class PasswordGenerator:
         groups = [chars for label, chars in self.GROUPS if ask_yes_no(label, default=True)]
         if not groups:
             raise ValueError("Выберите хотя бы одну группу символов.")
+        if ask_yes_no("Исключить похожие символы (0, O, l, I)", default=False):
+            excluded = str.maketrans("", "", "0OlI")
+            groups = [group.translate(excluded) for group in groups]
         alphabet = "".join(groups)
         while True:
             password = "".join(secrets.choice(alphabet) for _ in range(length))
@@ -176,7 +179,9 @@ def unlock(database: DatabaseManager, key_path: Path) -> EncryptionManager:
         entered_hash = hash_password(read_password("Введите мастер-пароль: "))
         if not hmac.compare_digest(stored_hash, entered_hash):
             raise ValueError("Неверный мастер-пароль.")
-        return EncryptionManager(key_path, first_run=False)
+        encryption = EncryptionManager(key_path, first_run=False)
+        print("Аутентификация успешна!")
+        return encryption
 
     if database.has_passwords():
         raise ValueError("В базе есть записи, но отсутствует хеш мастер-пароля.")
@@ -265,7 +270,6 @@ def run_menu(database: DatabaseManager, encryption: EncryptionManager) -> None:
     labels_by_command = dict(actions)
     labels_by_command["get"] = "Получение пароля"
     border = "=" * 50
-    print("Аутентификация успешна!")
     while True:
         print(f"\n{border}\n{'МЕНЕДЖЕР ПАРОЛЕЙ':^50}\n{border}")
         for number, (_, label) in enumerate(actions, 1):
